@@ -29,7 +29,7 @@ jobs:
       - name: Upload Debug APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: BigMilkGuitar-debug-apks
+          name: BigMilkTune-debug-apks
           path: |
             mobile/build/outputs/apk/debug/mobile-debug.apk
             app/build/outputs/apk/debug/app-debug.apk

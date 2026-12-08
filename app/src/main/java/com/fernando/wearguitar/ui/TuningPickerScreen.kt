@@ -35,18 +35,21 @@ import androidx.wear.compose.material.TimeText
 import androidx.wear.compose.material.Vignette
 import androidx.wear.compose.material.VignettePosition
 import com.fernando.wearguitar.theme.WearGuitarColors
-import com.fernando.wearguitar.tuner.GuitarTuning
+import com.fernando.wearguitar.tuner.Instrument
+import com.fernando.wearguitar.tuner.InstrumentTuning
 import com.fernando.wearguitar.tuner.TuningPresets
 import kotlinx.coroutines.launch
 
 @Composable
 fun TuningPickerScreen(
-    selectedTuning: GuitarTuning,
-    onSelectTuning: (GuitarTuning) -> Unit
+    instrument: Instrument,
+    selectedTuning: InstrumentTuning,
+    onSelectTuning: (InstrumentTuning) -> Unit
 ) {
     val listState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
+    val tunings = remember(instrument) { TuningPresets.forInstrument(instrument) }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -74,7 +77,7 @@ fun TuningPickerScreen(
             item {
                 ListHeader {
                     Text(
-                        text = "Tuning",
+                        text = instrument.displayName,
                         color = WearGuitarColors.MapleWarm,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -82,7 +85,7 @@ fun TuningPickerScreen(
                 }
             }
 
-            items(TuningPresets.ALL, key = { it.id }) { tuning ->
+            items(tunings, key = { it.id }) { tuning ->
                 val isSelected = tuning.id == selectedTuning.id
                 Chip(
                     modifier = Modifier

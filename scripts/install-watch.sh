@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Helper script to build and install BigMilkGuitar on a Wear OS watch via ADB Wi-Fi.
+# Helper script to build and install BigMilkTune on a Wear OS watch via ADB Wi-Fi.
 # Usage:
 #   1) First-time pairing: ./scripts/install-watch.sh pair <IP:PAIR_PORT> <6_DIGIT_CODE>
 #   2) Connect & install : ./scripts/install-watch.sh install <IP:CONNECT_PORT>
@@ -34,7 +34,7 @@ case "${1:-}" in
       adb install -r "$APK_PATH"
       adb shell am start -n "$APP_ID/com.fernando.wearguitar.MainActivity"
     fi
-    echo "BigMilkGuitar installed and launched on watch!"
+    echo "BigMilkTune installed and launched on watch!"
     ;;
   *)
     echo "Usage:"

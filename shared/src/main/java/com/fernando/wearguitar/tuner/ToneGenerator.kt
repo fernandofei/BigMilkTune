@@ -14,14 +14,18 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Synthesizes a warm guitar-like plucked reference tone on the watch speaker
- * so the user can also tune by ear or confirm target string pitch.
+ * Synthesizes instrument-appropriate reference tones on the phone or watch speaker
+ * so players can tune by ear or confirm the target string pitch.
  */
 class ToneGenerator {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var playJob: Job? = null
 
-    fun playNote(frequencyHz: Double, durationMs: Int = 1400) {
+    fun playNote(
+        frequencyHz: Double,
+        timbre: InstrumentTimbre = InstrumentTimbre.PLUCKED_WARM,
+        durationMs: Int = 1400
+    ) {
         playJob?.cancel()
         playJob = scope.launch {
             val sampleRate = 44100
@@ -29,19 +33,67 @@ class ToneGenerator {
             val pcm = ShortArray(numSamples)
 
             val twoPiF = 2.0 * PI * frequencyHz
-            val attackSamples = (sampleRate * 0.012).toInt().coerceAtLeast(1)
+            val attackSec = if (timbre == InstrumentTimbre.BOWED_STRING) 0.085 else 0.010
+            val attackSamples = (sampleRate * attackSec).toInt().coerceAtLeast(1)
+            val releaseSamples = (sampleRate * 0.12).toInt().coerceAtLeast(1)
 
             for (i in 0 until numSamples) {
                 val t = i.toDouble() / sampleRate
                 val attack = if (i < attackSamples) i.toDouble() / attackSamples else 1.0
-                val decay = exp(-2.2 * t)
-                val envelope = attack * decay
+                val release = if (i > numSamples - releaseSamples) {
+                    (numSamples - i).toDouble() / releaseSamples
+                } else {
+                    1.0
+                }
 
-                // Fundamental + warm guitar harmonics (2nd, 3rd, 4th)
-                val wave = 0.62 * sin(twoPiF * t) +
-                    0.24 * sin(2.0 * twoPiF * t) * exp(-1.2 * t) +
-                    0.10 * sin(3.0 * twoPiF * t) * exp(-2.4 * t) +
-                    0.04 * sin(4.0 * twoPiF * t) * exp(-3.5 * t)
+                val envelope = when (timbre) {
+                    InstrumentTimbre.BOWED_STRING -> attack * release * exp(-0.45 * t)
+                    InstrumentTimbre.PLUCKED_BRIGHT -> attack * exp(-2.9 * t)
+                    InstrumentTimbre.BASS_DEEP -> attack * exp(-1.7 * t)
+                    InstrumentTimbre.PLUCKED_ELECTRIC -> attack * exp(-2.0 * t)
+                    InstrumentTimbre.PLUCKED_WARM -> attack * exp(-2.2 * t)
+                }
+
+                val wave = when (timbre) {
+                    InstrumentTimbre.BASS_DEEP -> {
+                        // Boost upper harmonics so low bass notes (30–60 Hz) remain clearly audible on small speakers
+                        0.40 * sin(twoPiF * t) +
+                            0.34 * sin(2.0 * twoPiF * t) * exp(-0.8 * t) +
+                            0.18 * sin(3.0 * twoPiF * t) * exp(-1.3 * t) +
+                            0.08 * sin(4.0 * twoPiF * t) * exp(-1.9 * t)
+                    }
+
+                    InstrumentTimbre.PLUCKED_BRIGHT -> {
+                        // Snappy harmonic profile for ukulele, banjo, cavaquinho, mandolin
+                        0.50 * sin(twoPiF * t) +
+                            0.28 * sin(2.0 * twoPiF * t) * exp(-1.5 * t) +
+                            0.14 * sin(3.0 * twoPiF * t) * exp(-2.2 * t) +
+                            0.08 * sin(4.0 * twoPiF * t) * exp(-3.0 * t)
+                    }
+
+                    InstrumentTimbre.BOWED_STRING -> {
+                        // Smooth sustained harmonics for violin, classical viola, cello
+                        0.56 * sin(twoPiF * t) +
+                            0.24 * sin(2.0 * twoPiF * t) +
+                            0.12 * sin(3.0 * twoPiF * t) +
+                            0.06 * sin(4.0 * twoPiF * t) +
+                            0.02 * sin(5.0 * twoPiF * t)
+                    }
+
+                    InstrumentTimbre.PLUCKED_ELECTRIC -> {
+                        0.58 * sin(twoPiF * t) +
+                            0.26 * sin(2.0 * twoPiF * t) * exp(-1.0 * t) +
+                            0.11 * sin(3.0 * twoPiF * t) * exp(-1.8 * t) +
+                            0.05 * sin(4.0 * twoPiF * t) * exp(-2.6 * t)
+                    }
+
+                    InstrumentTimbre.PLUCKED_WARM -> {
+                        0.62 * sin(twoPiF * t) +
+                            0.24 * sin(2.0 * twoPiF * t) * exp(-1.2 * t) +
+                            0.10 * sin(3.0 * twoPiF * t) * exp(-2.4 * t) +
+                            0.04 * sin(4.0 * twoPiF * t) * exp(-3.5 * t)
+                    }
+                }
 
                 val sample = (wave * envelope * 0.72 * Short.MAX_VALUE)
                     .toInt()

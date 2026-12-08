@@ -49,14 +49,14 @@ fun AboutScreen() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 28.dp, bottom = 18.dp, start = 18.dp, end = 18.dp),
+                .padding(top = 28.dp, bottom = 24.dp, start = 18.dp, end = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_guitar_badge),
-                    contentDescription = "BigMilkGuitar",
+                    contentDescription = "BigMilkTune",
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
@@ -64,13 +64,13 @@ fun AboutScreen() {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "BigMilkGuitar",
+                    text = "BigMilkTune",
                     color = WearGuitarColors.TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Version 1.0.0",
+                    text = "Version 1.2.0",
                     color = WearGuitarColors.TextSecondary,
                     fontSize = 10.sp
                 )
@@ -107,7 +107,7 @@ fun AboutScreen() {
             }
 
             Text(
-                text = "Tuner & Metronome",
+                text = "String Tuner & Metronome",
                 color = WearGuitarColors.TextSecondary,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center

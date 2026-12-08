@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ fun HomeScreen(
     onOpenMetronome: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
+    val isCompactWatch = LocalConfiguration.current.screenWidthDp < 205
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -66,7 +69,12 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 24.dp, bottom = 14.dp, start = 18.dp, end = 18.dp),
+                .padding(
+                    top = if (isCompactWatch) 20.dp else 24.dp,
+                    bottom = if (isCompactWatch) 16.dp else 20.dp,
+                    start = if (isCompactWatch) 12.dp else 18.dp,
+                    end = if (isCompactWatch) 12.dp else 18.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -76,17 +84,17 @@ fun HomeScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_guitar_badge),
-                    contentDescription = "BigMilkGuitar",
+                    contentDescription = "BigMilkTune",
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(if (isCompactWatch) 22.dp else 26.dp)
                         .clip(CircleShape)
                         .border(1.dp, WearGuitarColors.CandyAppleRed, CircleShape)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "BigMilkGuitar",
+                    text = "BigMilkTune",
                     color = WearGuitarColors.TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = if (isCompactWatch) 13.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.3.sp
                 )
@@ -120,9 +128,9 @@ fun HomeScreen(
 
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(50))
                     .background(WearGuitarColors.SurfaceDark)
-                    .border(1.dp, WearGuitarColors.DividerSubtle, RoundedCornerShape(14.dp))
+                    .border(1.dp, WearGuitarColors.DividerSubtle, RoundedCornerShape(50))
                     .clickable(onClick = onOpenAbout)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

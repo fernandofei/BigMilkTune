@@ -9,12 +9,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.fernando.wearguitar.theme.WearGuitarTheme
+import com.fernando.wearguitar.tuner.Instrument
+import com.fernando.wearguitar.tuner.TuningPresets
 import com.fernando.wearguitar.ui.AboutScreen
 import com.fernando.wearguitar.ui.HomeScreen
+import com.fernando.wearguitar.ui.InstrumentPickerScreen
 import com.fernando.wearguitar.ui.MetronomeOptionsScreen
 import com.fernando.wearguitar.ui.MetronomeScreen
 import com.fernando.wearguitar.ui.TunerScreen
@@ -23,10 +28,13 @@ import com.fernando.wearguitar.ui.TuningPickerScreen
 private object Routes {
     const val HOME = "home"
     const val TUNER = "tuner"
-    const val TUNING_PICKER = "tuning_picker"
+    const val INSTRUMENT_PICKER = "instrument_picker"
+    const val TUNING_PICKER = "tuning_picker/{instrumentId}"
     const val METRONOME = "metronome"
     const val METRONOME_OPTIONS = "metronome_options"
     const val ABOUT = "about"
+
+    fun tuningPicker(instrument: Instrument) = "tuning_picker/${instrument.id}"
 }
 
 class MainActivity : ComponentActivity() {
@@ -79,8 +87,13 @@ private fun WearGuitarApp(
         startDestination = Routes.HOME
     ) {
         composable(Routes.HOME) {
+            val tunerSubtitle = if (tunerUiState.selectedTuning.isChromatic) {
+                "Chromatic"
+            } else {
+                "${tunerUiState.selectedInstrument.shortName} · ${tunerUiState.selectedTuning.name}"
+            }
             HomeScreen(
-                currentTuningName = tunerUiState.selectedTuning.name,
+                currentTuningName = tunerSubtitle,
                 currentBpm = metronomeConfig.bpm,
                 currentTimeSignature = metronomeConfig.timeSignature.label,
                 isMetronomePlaying = metronomeBeatState.isPlaying,
@@ -105,17 +118,38 @@ private fun WearGuitarApp(
                 onPlayReferenceString = { viewModel.playReferenceString(it) },
                 onToggleLockString = { viewModel.toggleLockString(it) },
                 onClearLockedString = { viewModel.clearLockedString() },
-                onOpenTuningPicker = { navController.navigate(Routes.TUNING_PICKER) },
+                onOpenTuningPicker = { navController.navigate(Routes.INSTRUMENT_PICKER) },
                 onInTuneHaptic = { viewModel.triggerInTuneHaptic() }
             )
         }
 
-        composable(Routes.TUNING_PICKER) {
+        composable(Routes.INSTRUMENT_PICKER) {
+            InstrumentPickerScreen(
+                selectedInstrument = tunerUiState.selectedInstrument,
+                onSelectInstrument = { instrument ->
+                    val tunings = TuningPresets.forInstrument(instrument)
+                    if (tunings.size <= 1) {
+                        viewModel.selectTuning(tunings.first())
+                        navController.popBackStack(Routes.TUNER, inclusive = false)
+                    } else {
+                        navController.navigate(Routes.tuningPicker(instrument))
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Routes.TUNING_PICKER,
+            arguments = listOf(navArgument("instrumentId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val instrumentId = backStackEntry.arguments?.getString("instrumentId") ?: ""
+            val instrument = Instrument.byId(instrumentId)
             TuningPickerScreen(
+                instrument = instrument,
                 selectedTuning = tunerUiState.selectedTuning,
                 onSelectTuning = { tuning ->
                     viewModel.selectTuning(tuning)
-                    navController.popBackStack()
+                    navController.popBackStack(Routes.TUNER, inclusive = false)
                 }
             )
         }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -142,6 +144,11 @@ fun TunerScreen(
         label = "tuner_status_color"
     )
 
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp
+    val isCompactWatch = screenWidthDp < 205
+    val isRoundWatch = configuration.isScreenRound
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -158,7 +165,12 @@ fun TunerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 26.dp, bottom = 16.dp, start = 10.dp, end = 10.dp),
+                .padding(
+                    top = if (isCompactWatch) 20.dp else 24.dp,
+                    bottom = if (isCompactWatch) 20.dp else 25.dp,
+                    start = if (isCompactWatch) 8.dp else 10.dp,
+                    end = if (isCompactWatch) 8.dp else 10.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -229,9 +241,9 @@ fun TunerScreen(
                         Text(
                             text = displayNote,
                             color = if (pitchMatch != null) statusColor else WearGuitarColors.TextPrimary,
-                            fontSize = 44.sp,
+                            fontSize = if (isCompactWatch) 36.sp else 40.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 46.sp
+                            lineHeight = if (isCompactWatch) 38.sp else 42.sp
                         )
                         if (displayOctave != null) {
                             Text(
@@ -284,14 +296,22 @@ fun TunerScreen(
                 }
             }
 
-            // String selector row (for 6-string presets)
-            if (!uiState.selectedTuning.isChromatic && uiState.selectedTuning.strings.isNotEmpty()) {
+            // String selector row (adapts cleanly for 4, 5, 6, or 7 strings)
+            val strings = uiState.selectedTuning.strings
+            if (!uiState.selectedTuning.isChromatic && strings.isNotEmpty()) {
+                val buttonSize = when {
+                    strings.size >= 7 && isCompactWatch -> 20.dp
+                    strings.size >= 7 -> 22.dp
+                    isCompactWatch -> 23.dp
+                    else -> 26.dp
+                }
+                val buttonSpacing = if (strings.size >= 7 || isCompactWatch) 2.dp else 4.dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(buttonSpacing, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    uiState.selectedTuning.strings.forEach { str ->
+                    strings.forEach { str ->
                         val isDetected = pitchMatch?.matchedString?.number == str.number
                         val isLocked = uiState.lockedString?.number == str.number
                         val isInTune = isDetected && (pitchMatch?.isInTune == true)
@@ -315,7 +335,7 @@ fun TunerScreen(
 
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(buttonSize)
                                 .clip(CircleShape)
                                 .background(bgColor)
                                 .border(1.2.dp, borderColor, CircleShape)
@@ -328,7 +348,11 @@ fun TunerScreen(
                             Text(
                                 text = str.shortLabel,
                                 color = txtColor,
-                                fontSize = if (str.shortLabel.length > 1) 9.sp else 11.sp,
+                                fontSize = when {
+                                    str.shortLabel.length > 1 -> 8.5.sp
+                                    strings.size >= 7 -> 10.sp
+                                    else -> 11.sp
+                                },
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -339,36 +363,44 @@ fun TunerScreen(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // Bottom Tuning Picker pill (kept centered and narrow to fit circular bezel)
+            // Bottom Instrument & Tuning Picker capsule (sized strictly inside the circular bezel chord)
+            val pillLabel = if (uiState.selectedTuning.isChromatic) {
+                "Chromatic"
+            } else {
+                "${uiState.selectedInstrument.shortName} · ${uiState.selectedTuning.name}"
+            }
+            val maxPillWidth = if (isRoundWatch) (screenWidthDp * 0.67f).dp else (screenWidthDp * 0.85f).dp
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .widthIn(max = maxPillWidth)
+                    .clip(RoundedCornerShape(50))
                     .background(WearGuitarColors.SurfaceDark)
-                    .border(1.dp, WearGuitarColors.DividerSubtle, RoundedCornerShape(16.dp))
+                    .border(1.dp, WearGuitarColors.DividerSubtle, RoundedCornerShape(50))
                     .clickable(onClick = onOpenTuningPicker)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                     contentDescription = null,
                     tint = WearGuitarColors.CandyAppleRed,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(11.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = uiState.selectedTuning.name,
+                    text = pillLabel,
                     color = WearGuitarColors.TextPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Change tuning",
+                    contentDescription = "Change instrument or tuning",
                     tint = WearGuitarColors.TextSecondary,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }

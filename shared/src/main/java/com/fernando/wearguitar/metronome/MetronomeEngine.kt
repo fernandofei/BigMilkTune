@@ -205,7 +205,12 @@ class MetronomeEngine(context: Context) {
         val durationMs = if (isAccent) 36L else 20L
         val amplitude = if (isAccent) 245 else 155
         runCatching {
-            v.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(durationMs)
+            }
         }
     }
 

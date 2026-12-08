@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,13 +45,14 @@ fun MobileAboutScreen() {
                     colors = listOf(Color(0xFF280B12), MobileColors.Background)
                 )
             )
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_guitar_badge),
-            contentDescription = "BigMilkGuitar",
+            contentDescription = "BigMilkTune",
             modifier = Modifier
                 .size(104.dp)
                 .clip(CircleShape)
@@ -59,13 +62,13 @@ fun MobileAboutScreen() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "BigMilkGuitar",
+            text = "BigMilkTune",
             color = MobileColors.TextPrimary,
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            text = "Version 1.0.0",
+            text = "Version 1.2.0",
             color = MobileColors.TextSecondary,
             fontSize = 14.sp
         )
@@ -108,7 +111,7 @@ fun MobileAboutScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Android & Wear OS", "100% Free", "No Ads", "100% Offline").forEach { tag ->
+            listOf("Android 7+ & Wear OS 2+", "100% Free", "No Ads", "100% Offline").forEach { tag ->
                 Surface(
                     color = MobileColors.SurfaceDark,
                     shape = RoundedCornerShape(999.dp),
@@ -128,7 +131,7 @@ fun MobileAboutScreen() {
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Real-time YIN guitar tuner with 9 tunings, reference tones, and sample-accurate haptic metronome.\nAudio is processed strictly on-device and never recorded.",
+            text = "Real-time multi-instrument YIN string tuner (11 instruments + Chromatic, 35 tunings), reference tones, and sample-accurate haptic metronome.\nAudio is processed strictly on-device and never recorded.",
             color = MobileColors.TextSecondary,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,

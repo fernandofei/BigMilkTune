@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +43,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Button
@@ -143,10 +146,17 @@ fun MetronomeScreen(
             }
         }
 
+        val configuration = LocalConfiguration.current
+        val maxBottomPillWidth = if (configuration.isScreenRound) {
+            (configuration.screenWidthDp * 0.60f).dp
+        } else {
+            (configuration.screenWidthDp * 0.85f).dp
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 22.dp, bottom = 18.dp, start = 12.dp, end = 12.dp),
+                .padding(top = 22.dp, bottom = 24.dp, start = 12.dp, end = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -291,20 +301,25 @@ fun MetronomeScreen(
                 }
             }
 
-            // Bottom summary pill (tappable to open options)
+            // Bottom summary capsule (sized safely inside circular bezel)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .widthIn(max = maxBottomPillWidth)
+                    .clip(RoundedCornerShape(50))
                     .background(WearGuitarColors.SurfaceDark)
+                    .border(1.dp, WearGuitarColors.DividerSubtle, RoundedCornerShape(50))
                     .clickable(onClick = onOpenOptions)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "${config.timeSignature.label} · ${config.subdivision.shortLabel} · ${config.sound.label}",
                     color = WearGuitarColors.TextSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (config.vibrateOnBeat) {
                     Spacer(modifier = Modifier.width(4.dp))

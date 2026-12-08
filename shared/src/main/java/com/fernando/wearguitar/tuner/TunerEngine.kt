@@ -27,10 +27,12 @@ class TunerEngine {
     private val sampleRate = 44100
     private val windowSize = 4096
     private val hopSize = 1024
-    private val detector = YinPitchDetector(
+
+    @Volatile
+    private var detector = YinPitchDetector(
         sampleRate = sampleRate,
         minFrequencyHz = 55.0,
-        maxFrequencyHz = 1100.0,
+        maxFrequencyHz = 1200.0,
         threshold = 0.15,
         minRms = 0.006
     )
@@ -40,6 +42,16 @@ class TunerEngine {
 
     private val _reading = MutableStateFlow(TunerAudioReading())
     val reading: StateFlow<TunerAudioReading> = _reading.asStateFlow()
+
+    fun setFrequencyRange(minHz: Double, maxHz: Double) {
+        detector = YinPitchDetector(
+            sampleRate = sampleRate,
+            minFrequencyHz = minHz,
+            maxFrequencyHz = maxHz,
+            threshold = 0.15,
+            minRms = 0.006
+        )
+    }
 
     @SuppressLint("MissingPermission")
     fun start() {

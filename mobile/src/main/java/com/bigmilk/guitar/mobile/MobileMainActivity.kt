@@ -139,6 +139,7 @@ private fun BigMilkMobileApp(
                         pitchMatch = pitchMatch,
                         onStartListening = { viewModel.startTuner() },
                         onStopListening = { viewModel.stopTuner() },
+                        onSelectInstrument = { viewModel.selectInstrument(it) },
                         onSelectTuning = { viewModel.selectTuning(it) },
                         onPlayReferenceString = { viewModel.playReferenceString(it) },
                         onToggleLockString = { viewModel.toggleLockString(it) },

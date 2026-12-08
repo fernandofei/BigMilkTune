@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BigMilkGuitar"
+rootProject.name = "BigMilkTune"
 include(":shared")
 include(":app")
 include(":mobile")

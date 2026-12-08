@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +26,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
@@ -58,18 +63,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.bigmilk.guitar.mobile.R
 import com.bigmilk.guitar.mobile.theme.MobileColors
 import com.fernando.wearguitar.TunerUiState
-import com.fernando.wearguitar.tuner.GuitarString
-import com.fernando.wearguitar.tuner.GuitarTuning
+import com.fernando.wearguitar.tuner.Instrument
+import com.fernando.wearguitar.tuner.InstrumentString
+import com.fernando.wearguitar.tuner.InstrumentTuning
 import com.fernando.wearguitar.tuner.PitchMatch
 import com.fernando.wearguitar.tuner.TunerAudioReading
 import com.fernando.wearguitar.tuner.TuningPresets
@@ -87,9 +95,10 @@ fun MobileTunerScreen(
     pitchMatch: PitchMatch?,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
-    onSelectTuning: (GuitarTuning) -> Unit,
-    onPlayReferenceString: (GuitarString) -> Unit,
-    onToggleLockString: (GuitarString) -> Unit,
+    onSelectInstrument: (Instrument) -> Unit,
+    onSelectTuning: (InstrumentTuning) -> Unit,
+    onPlayReferenceString: (InstrumentString) -> Unit,
+    onToggleLockString: (InstrumentString) -> Unit,
     onClearLockedString: () -> Unit,
     onInTuneHaptic: () -> Unit
 ) {
@@ -103,6 +112,14 @@ fun MobileTunerScreen(
         )
     }
     var showTuningSheet by remember { mutableStateOf(false) }
+
+    val instrumentRowState = rememberLazyListState()
+    LaunchedEffect(uiState.selectedInstrument) {
+        val idx = TuningPresets.INSTRUMENTS.indexOf(uiState.selectedInstrument)
+        if (idx >= 0) {
+            instrumentRowState.animateScrollToItem((idx - 1).coerceAtLeast(0))
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -151,6 +168,9 @@ fun MobileTunerScreen(
         label = "mobile_tuner_color"
     )
 
+    val configuration = LocalConfiguration.current
+    val isCompactHeight = configuration.screenHeightDp < 700
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -159,71 +179,126 @@ fun MobileTunerScreen(
                     colors = listOf(Color(0xFF1F0A10), MobileColors.Background)
                 )
             )
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = if (isCompactHeight) 8.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Header: Brand + Tuning picker pill
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_guitar_badge),
-                    contentDescription = "BigMilkGuitar",
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .border(1.5.dp, MobileColors.CandyAppleRed, CircleShape)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "BigMilkGuitar",
-                        color = MobileColors.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+        // Top section: Brand header + quick horizontal instrument strip
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_guitar_badge),
+                        contentDescription = "BigMilkTune",
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, MobileColors.CandyAppleRed, CircleShape)
                     )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "BigMilkTune",
+                            color = MobileColors.TextPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = uiState.selectedInstrument.displayName,
+                            color = MobileColors.MapleWarm,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MobileColors.SurfaceDark)
+                        .border(1.dp, MobileColors.BorderSubtle, RoundedCornerShape(20.dp))
+                        .clickable { showTuningSheet = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Guitar Tuner",
-                        color = MobileColors.TextSecondary,
-                        fontSize = 12.sp
+                        text = uiState.selectedTuning.name,
+                        color = MobileColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Select instrument and tuning",
+                        tint = MobileColors.MapleWarm,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MobileColors.SurfaceDark)
-                    .border(1.dp, MobileColors.BorderSubtle, RoundedCornerShape(20.dp))
-                    .clickable { showTuningSheet = true }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Quick 1-tap horizontal instrument switcher
+            LazyRow(
+                state = instrumentRowState,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = uiState.selectedTuning.name,
-                    color = MobileColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Select tuning",
-                    tint = MobileColors.MapleWarm,
-                    modifier = Modifier.size(18.dp)
-                )
+                items(TuningPresets.INSTRUMENTS, key = { it.id }) { instrument ->
+                    val isSelected = instrument == uiState.selectedInstrument
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (isSelected) MobileColors.CandyAppleRed else MobileColors.SurfaceDark
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) MobileColors.CandyAppleRed else MobileColors.BorderSubtle,
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .clickable { onSelectInstrument(instrument) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = instrument.displayName,
+                            color = if (isSelected) Color.White else MobileColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
 
-        // Studio Arc Meter + Giant Note Readout
+        // Studio Arc Meter + Giant Note Readout (adapts gracefully on compact / older phone screens)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(290.dp),
+                .padding(horizontal = 20.dp)
+                .height(if (isCompactHeight) 224.dp else 274.dp),
             contentAlignment = Alignment.Center
         ) {
             StudioArcGauge(
@@ -232,11 +307,11 @@ fun MobileTunerScreen(
                 accentColor = statusColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(270.dp)
+                    .height(if (isCompactHeight) 210.dp else 258.dp)
             )
 
             Column(
-                modifier = Modifier.padding(top = 64.dp),
+                modifier = Modifier.padding(top = if (isCompactHeight) 40.dp else 58.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val cueText = when {
@@ -262,7 +337,7 @@ fun MobileTunerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (!hasMicPermission) {
                     Button(
@@ -289,17 +364,17 @@ fun MobileTunerScreen(
                         Text(
                             text = displayNote,
                             color = if (pitchMatch != null) statusColor else MobileColors.TextPrimary,
-                            fontSize = 78.sp,
+                            fontSize = 74.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 80.sp
+                            lineHeight = 76.sp
                         )
                         if (displayOctave != null) {
                             Text(
                                 text = displayOctave.toString(),
                                 color = MobileColors.TextSecondary,
-                                fontSize = 26.sp,
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 12.dp, start = 4.dp)
+                                modifier = Modifier.padding(top = 10.dp, start = 4.dp)
                             )
                         }
                     }
@@ -312,7 +387,11 @@ fun MobileTunerScreen(
                         val freqText = when {
                             pitchMatch != null -> String.format("%.1f Hz  (Target %.1f Hz)", pitchMatch.detectedHz, pitchMatch.targetHz)
                             locked != null -> String.format("Target: %.1f Hz", locked.frequencyHz)
-                            else -> if (uiState.selectedTuning.isChromatic) "Chromatic · All 12 notes" else "Tap any string to hear reference tone"
+                            else -> if (uiState.selectedTuning.isChromatic) {
+                                "Chromatic · All 12 notes"
+                            } else {
+                                "Tap any string to hear reference tone"
+                            }
                         }
                         Text(
                             text = freqText,
@@ -325,15 +404,17 @@ fun MobileTunerScreen(
             }
         }
 
-        // String strip card (for 6-string tunings)
+        // String strip card (adapts cleanly from 4 up to 7 strings / courses)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             color = MobileColors.SurfaceDark,
             shape = RoundedCornerShape(24.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, MobileColors.BorderSubtle)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -353,7 +434,7 @@ fun MobileTunerScreen(
                             text = if (uiState.selectedTuning.isChromatic) {
                                 "Chromatic Mode"
                             } else {
-                                "Strings · Tap for Reference Tone"
+                                "${uiState.selectedInstrument.subtitle} · Tap for Tone"
                             },
                             color = MobileColors.TextSecondary,
                             fontSize = 12.sp,
@@ -380,15 +461,19 @@ fun MobileTunerScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                if (!uiState.selectedTuning.isChromatic && uiState.selectedTuning.strings.isNotEmpty()) {
+                val strings = uiState.selectedTuning.strings
+                if (!uiState.selectedTuning.isChromatic && strings.isNotEmpty()) {
+                    val circleSize = if (strings.size >= 7) 38.dp else 44.dp
+                    val noteFontSize = if (strings.size >= 7) 14.sp else 16.sp
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        uiState.selectedTuning.strings.forEach { str ->
+                        strings.forEach { str ->
                             val isDetected = pitchMatch?.matchedString?.number == str.number
                             val isLocked = uiState.lockedString?.number == str.number
                             val isInTune = isDetected && (pitchMatch?.isInTune == true)
@@ -429,7 +514,7 @@ fun MobileTunerScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(circleSize)
                                         .clip(CircleShape)
                                         .background(bgColor)
                                         .border(1.5.dp, borderColor, CircleShape),
@@ -438,13 +523,19 @@ fun MobileTunerScreen(
                                     Text(
                                         text = str.shortLabel,
                                         color = txtColor,
-                                        fontSize = if (str.shortLabel.length > 1) 14.sp else 17.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = if (str.shortLabel.length > 1) 12.sp else noteFontSize,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
+                                val hzLabel = if (str.frequencyHz < 100.0) {
+                                    String.format("%.1fHz", str.frequencyHz)
+                                } else {
+                                    "${str.frequencyHz.roundToInt()}Hz"
+                                }
                                 Text(
-                                    text = "${str.frequencyHz.roundToInt()}Hz",
+                                    text = hzLabel,
                                     color = MobileColors.TextSecondary,
                                     fontSize = 9.sp
                                 )
@@ -453,7 +544,7 @@ fun MobileTunerScreen(
                     }
                 } else {
                     Text(
-                        text = "Detects any pitch from 55 Hz to 1100 Hz automatically.",
+                        text = "Detects any pitch from 28 Hz to 1600 Hz automatically.",
                         color = MobileColors.TextSecondary,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -465,6 +556,17 @@ fun MobileTunerScreen(
     }
 
     if (showTuningSheet) {
+        var sheetInstrument by remember(uiState.selectedInstrument) {
+            mutableStateOf(uiState.selectedInstrument)
+        }
+        val sheetInstrumentRowState = rememberLazyListState()
+        LaunchedEffect(showTuningSheet) {
+            val idx = TuningPresets.INSTRUMENTS.indexOf(sheetInstrument)
+            if (idx >= 0) {
+                sheetInstrumentRowState.scrollToItem((idx - 1).coerceAtLeast(0))
+            }
+        }
+
         ModalBottomSheet(
             onDismissRequest = { showTuningSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -474,19 +576,64 @@ fun MobileTunerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Select Tuning",
+                    text = "Instrument & Tuning",
                     color = MobileColors.MapleWarm,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+                Text(
+                    text = "${TuningPresets.INSTRUMENTS.size - 1} string instruments + Chromatic (${TuningPresets.ALL.size} tunings)",
+                    color = MobileColors.TextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
                 )
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(TuningPresets.ALL, key = { it.id }) { tuning ->
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LazyRow(
+                    state = sheetInstrumentRowState,
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(TuningPresets.INSTRUMENTS, key = { it.id }) { instrument ->
+                        val isActiveTab = instrument == sheetInstrument
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (isActiveTab) MobileColors.CandyAppleRed else MobileColors.Background
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isActiveTab) MobileColors.CandyAppleRed else MobileColors.BorderSubtle,
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .clickable { sheetInstrument = instrument }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = instrument.displayName,
+                                color = if (isActiveTab) Color.White else MobileColors.TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = if (isActiveTab) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                val tuningsForInstrument = TuningPresets.forInstrument(sheetInstrument)
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(tuningsForInstrument, key = { it.id }) { tuning ->
                         val isSelected = tuning.id == uiState.selectedTuning.id
                         Row(
                             modifier = Modifier
@@ -508,7 +655,7 @@ fun MobileTunerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = tuning.name,
                                     color = Color.White,

@@ -1,5 +1,6 @@
 package com.fernando.wearguitar.tuner
 
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class YinPitchResult(
@@ -10,23 +11,28 @@ data class YinPitchResult(
 
 /**
  * Pure Kotlin implementation of the YIN fundamental frequency estimator
- * (de Cheveigne & Kawahara, 2002), tuned for guitar strings (55 Hz - 1100 Hz).
+ * (de Cheveigne & Kawahara, 2002), supporting multi-instrument string tuning
+ * from 5-string bass (B0 ~ 30.87 Hz) up to violin / mandolin / cavaquinho (1600 Hz).
  */
 class YinPitchDetector(
     private val sampleRate: Int = 44100,
-    private val minFrequencyHz: Double = 55.0,
-    private val maxFrequencyHz: Double = 1100.0,
+    private val minFrequencyHz: Double = 27.5,
+    private val maxFrequencyHz: Double = 1600.0,
     private val threshold: Double = 0.15,
     private val minRms: Double = 0.008
 ) {
-    private val minTau: Int = (sampleRate / maxFrequencyHz).toInt().coerceAtLeast(2)
-    private val maxTau: Int = (sampleRate / minFrequencyHz).toInt()
+    /**
+     * For bass-range instruments (maxFrequencyHz <= 600 Hz), 2x decimation cuts CPU cost by 4x
+     * while acting as a gentle low-pass filter and preserving sub-cent accuracy via parabolic interpolation.
+     */
+    private val decimationFactor: Int = if (maxFrequencyHz <= 600.0 && sampleRate >= 44100) 2 else 1
+    private val effectiveSampleRate: Int = sampleRate / decimationFactor
+
+    private val minTau: Int = (effectiveSampleRate / maxFrequencyHz).toInt().coerceAtLeast(2)
+    private val maxTau: Int = (effectiveSampleRate / minFrequencyHz).toInt()
 
     fun detect(samples: FloatArray): YinPitchResult? {
-        val halfSize = samples.size / 2
-        if (halfSize <= maxTau) return null
-
-        // 1. Compute DC-removed RMS signal energy
+        // 1. Compute DC-removed RMS signal energy on original samples
         var mean = 0.0
         for (s in samples) mean += s
         mean /= samples.size
@@ -39,6 +45,19 @@ class YinPitchDetector(
         val rms = sqrt(sumSq / samples.size)
         if (rms < minRms) return null
 
+        val workSamples: FloatArray = if (decimationFactor == 2) {
+            val decSize = samples.size / 2
+            FloatArray(decSize) { i ->
+                val idx = i * 2
+                ((samples[idx] + samples[idx + 1]) * 0.5f) - mean.toFloat()
+            }
+        } else {
+            samples
+        }
+
+        val halfSize = workSamples.size / 2
+        if (halfSize <= maxTau) return null
+
         val limitTau = maxTau.coerceAtMost(halfSize - 1)
         val yinBuffer = DoubleArray(limitTau + 1)
 
@@ -46,7 +65,7 @@ class YinPitchDetector(
         for (tau in 1..limitTau) {
             var sum = 0.0
             for (i in 0 until halfSize) {
-                val delta = samples[i] - samples[i + tau]
+                val delta = workSamples[i] - workSamples[i + tau]
                 sum += delta * delta
             }
             yinBuffer[tau] = sum
@@ -60,7 +79,7 @@ class YinPitchDetector(
             yinBuffer[tau] = if (runningSum == 0.0) 1.0 else yinBuffer[tau] * tau / runningSum
         }
 
-        // 4. Absolute threshold search within guitar pitch range
+        // 4. Absolute threshold search within active instrument pitch range
         var tauEstimate = -1
         var tau = minTau
         while (tau < limitTau) {
@@ -91,7 +110,7 @@ class YinPitchDetector(
 
         // 5. Parabolic interpolation for sub-sample precision
         val betterTau = parabolicInterpolation(yinBuffer, tauEstimate)
-        val frequency = sampleRate / betterTau
+        val frequency = effectiveSampleRate / betterTau
         if (frequency < minFrequencyHz || frequency > maxFrequencyHz) return null
 
         val confidence = (1.0 - yinBuffer[tauEstimate]).coerceIn(0.0, 1.0)
@@ -108,7 +127,7 @@ class YinPitchDetector(
         val s1 = buffer[tau]
         val s2 = buffer[tau + 1]
         val denominator = 2.0 * (2.0 * s1 - s2 - s0)
-        if (kotlin.math.abs(denominator) < 1e-12) return tau.toDouble()
+        if (abs(denominator) < 1e-12) return tau.toDouble()
         val adjustment = (s2 - s0) / denominator
         return tau + adjustment.coerceIn(-1.0, 1.0)
     }

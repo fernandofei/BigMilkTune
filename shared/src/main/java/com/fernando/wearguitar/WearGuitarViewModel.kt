@@ -14,8 +14,9 @@ import com.fernando.wearguitar.metronome.MetronomeSound
 import com.fernando.wearguitar.metronome.MetronomeTiming
 import com.fernando.wearguitar.metronome.Subdivision
 import com.fernando.wearguitar.metronome.TimeSignature
-import com.fernando.wearguitar.tuner.GuitarString
-import com.fernando.wearguitar.tuner.GuitarTuning
+import com.fernando.wearguitar.tuner.Instrument
+import com.fernando.wearguitar.tuner.InstrumentString
+import com.fernando.wearguitar.tuner.InstrumentTuning
 import com.fernando.wearguitar.tuner.PitchMatch
 import com.fernando.wearguitar.tuner.ToneGenerator
 import com.fernando.wearguitar.tuner.TunerAudioReading
@@ -27,10 +28,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class TunerUiState(
-    val selectedTuning: GuitarTuning = TuningPresets.ALL.first(),
-    val lockedString: GuitarString? = null,
+    val selectedTuning: InstrumentTuning = TuningPresets.ALL.first(),
+    val lockedString: InstrumentString? = null,
     val lastPlayedStringNumber: Int? = null
-)
+) {
+    val selectedInstrument: Instrument get() = selectedTuning.instrument
+}
 
 class WearGuitarViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("wearguitar_prefs", Context.MODE_PRIVATE)
@@ -46,10 +49,10 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         application.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
+    private val initialTuning = TuningPresets.byId(prefs.getString(KEY_TUNING, "standard") ?: "standard")
+
     private val _tunerUiState = MutableStateFlow(
-        TunerUiState(
-            selectedTuning = TuningPresets.byId(prefs.getString(KEY_TUNING, "standard") ?: "standard")
-        )
+        TunerUiState(selectedTuning = initialTuning)
     )
     val tunerUiState: StateFlow<TunerUiState> = _tunerUiState.asStateFlow()
 
@@ -62,10 +65,19 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
 
     private val tapTimestamps = mutableListOf<Long>()
 
+    init {
+        tunerEngine.setFrequencyRange(
+            initialTuning.instrument.minFrequencyHz,
+            initialTuning.instrument.maxFrequencyHz
+        )
+    }
+
     // --- Tuner controls ---
 
     fun startTuner() {
         stopMetronome()
+        val instrument = _tunerUiState.value.selectedInstrument
+        tunerEngine.setFrequencyRange(instrument.minFrequencyHz, instrument.maxFrequencyHz)
         tunerEngine.start()
     }
 
@@ -74,8 +86,17 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         toneGenerator.stop()
     }
 
-    fun selectTuning(tuning: GuitarTuning) {
+    fun selectInstrument(instrument: Instrument) {
+        if (_tunerUiState.value.selectedInstrument == instrument) return
+        selectTuning(TuningPresets.defaultForInstrument(instrument))
+    }
+
+    fun selectTuning(tuning: InstrumentTuning) {
         prefs.edit().putString(KEY_TUNING, tuning.id).apply()
+        tunerEngine.setFrequencyRange(
+            tuning.instrument.minFrequencyHz,
+            tuning.instrument.maxFrequencyHz
+        )
         _tunerUiState.update {
             it.copy(
                 selectedTuning = tuning,
@@ -85,7 +106,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun toggleLockString(string: GuitarString) {
+    fun toggleLockString(string: InstrumentString) {
         _tunerUiState.update { current ->
             val nextLocked = if (current.lockedString?.number == string.number) null else string
             current.copy(lockedString = nextLocked)
@@ -96,9 +117,10 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         _tunerUiState.update { it.copy(lockedString = null) }
     }
 
-    fun playReferenceString(string: GuitarString) {
+    fun playReferenceString(string: InstrumentString) {
+        val timbre = _tunerUiState.value.selectedInstrument.timbre
         _tunerUiState.update { it.copy(lastPlayedStringNumber = string.number) }
-        toneGenerator.playNote(string.frequencyHz)
+        toneGenerator.playNote(string.frequencyHz, timbre = timbre)
     }
 
     fun matchPitch(reading: TunerAudioReading, uiState: TunerUiState): PitchMatch? {
@@ -110,7 +132,12 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         val v = vibrator ?: return
         if (!v.hasVibrator()) return
         runCatching {
-            v.vibrate(VibrationEffect.createOneShot(25L, 140))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(25L, 140))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(25L)
+            }
         }
     }
 
