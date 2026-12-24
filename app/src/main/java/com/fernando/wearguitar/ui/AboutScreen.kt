@@ -70,7 +70,7 @@ fun AboutScreen() {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Version 1.2.0",
+                    text = "Version 1.2.1",
                     color = WearGuitarColors.TextSecondary,
                     fontSize = 10.sp
                 )
