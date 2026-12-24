@@ -18,8 +18,8 @@ class YinPitchDetector(
     private val sampleRate: Int = 44100,
     private val minFrequencyHz: Double = 27.5,
     private val maxFrequencyHz: Double = 1600.0,
-    private val threshold: Double = 0.15,
-    private val minRms: Double = 0.008
+    private val threshold: Double = 0.20,
+    private val minRms: Double = 0.0015
 ) {
     /**
      * For bass-range instruments (maxFrequencyHz <= 600 Hz), 2x decimation cuts CPU cost by 4x
@@ -96,7 +96,7 @@ class YinPitchDetector(
         // Fallback to global minimum if reasonably periodic
         if (tauEstimate == -1) {
             var bestTau = -1
-            var bestVal = 0.25
+            var bestVal = 0.35
             for (t in minTau until limitTau) {
                 if (yinBuffer[t] < bestVal) {
                     bestVal = yinBuffer[t]

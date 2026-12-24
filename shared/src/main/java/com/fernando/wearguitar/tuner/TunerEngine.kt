@@ -33,8 +33,8 @@ class TunerEngine {
         sampleRate = sampleRate,
         minFrequencyHz = 55.0,
         maxFrequencyHz = 1200.0,
-        threshold = 0.15,
-        minRms = 0.006
+        threshold = 0.20,
+        minRms = 0.0015
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -48,8 +48,8 @@ class TunerEngine {
             sampleRate = sampleRate,
             minFrequencyHz = minHz,
             maxFrequencyHz = maxHz,
-            threshold = 0.15,
-            minRms = 0.006
+            threshold = 0.20,
+            minRms = 0.0015
         )
     }
 
@@ -111,7 +111,7 @@ class TunerEngine {
                     val result = detector.detect(analysisBuffer)
                     val now = System.currentTimeMillis()
 
-                    if (result != null && result.confidence >= 0.72) {
+                    if (result != null && result.confidence >= 0.65) {
                         if (recentFreqs.size == 3) recentFreqs.removeFirst()
                         recentFreqs.addLast(result.frequencyHz)
 
