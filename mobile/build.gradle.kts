@@ -21,8 +21,8 @@ android {
         applicationId = "com.bigmilk.guitar"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10003
-        versionName = "1.2.0"
+        versionCode = 10004
+        versionName = "1.2.1"
     }
 
     signingConfigs {

@@ -33,8 +33,8 @@ class TunerEngine {
         sampleRate = sampleRate,
         minFrequencyHz = 55.0,
         maxFrequencyHz = 1200.0,
-        threshold = 0.20,
-        minRms = 0.0015
+        threshold = 0.25,
+        minRms = 0.0006
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -48,8 +48,8 @@ class TunerEngine {
             sampleRate = sampleRate,
             minFrequencyHz = minHz,
             maxFrequencyHz = maxHz,
-            threshold = 0.20,
-            minRms = 0.0015
+            threshold = 0.25,
+            minRms = 0.0006
         )
     }
 
@@ -111,7 +111,7 @@ class TunerEngine {
                     val result = detector.detect(analysisBuffer)
                     val now = System.currentTimeMillis()
 
-                    if (result != null && result.confidence >= 0.65) {
+                    if (result != null && result.confidence >= 0.55) {
                         if (recentFreqs.size == 3) recentFreqs.removeFirst()
                         recentFreqs.addLast(result.frequencyHz)
 
@@ -164,9 +164,9 @@ class TunerEngine {
     @SuppressLint("MissingPermission")
     private fun createRecorder(bufferBytes: Int): AudioRecord? {
         val sources = intArrayOf(
-            MediaRecorder.AudioSource.UNPROCESSED,
+            MediaRecorder.AudioSource.MIC,
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            MediaRecorder.AudioSource.MIC
+            MediaRecorder.AudioSource.UNPROCESSED
         )
         for (source in sources) {
             val candidate = runCatching {
