@@ -7,6 +7,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import com.fernando.wearguitar.metronome.MetronomeBeatState
 import com.fernando.wearguitar.metronome.MetronomeConfig
 import com.fernando.wearguitar.metronome.MetronomeEngine
@@ -30,7 +35,8 @@ import kotlinx.coroutines.flow.update
 data class TunerUiState(
     val selectedTuning: InstrumentTuning = TuningPresets.ALL.first(),
     val lockedString: InstrumentString? = null,
-    val lastPlayedStringNumber: Int? = null
+    val lastPlayedStringNumber: Int? = null,
+    val toneRepeatIntervalSeconds: Int? = null
 ) {
     val selectedInstrument: Instrument get() = selectedTuning.instrument
 }
@@ -64,6 +70,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     val metronomeBeatState: StateFlow<MetronomeBeatState> = metronomeEngine.beatState
 
     private val tapTimestamps = mutableListOf<Long>()
+    private var repeatJob: Job? = null
 
     init {
         tunerEngine.setFrequencyRange(
@@ -82,6 +89,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun stopTuner() {
+        stopToneRepeat()
         tunerEngine.stop()
         toneGenerator.stop()
     }
@@ -92,6 +100,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun selectTuning(tuning: InstrumentTuning) {
+        stopToneRepeat()
         prefs.edit().putString(KEY_TUNING, tuning.id).apply()
         tunerEngine.setFrequencyRange(
             tuning.instrument.minFrequencyHz,
@@ -114,6 +123,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun clearLockedString() {
+        stopToneRepeat()
         _tunerUiState.update { it.copy(lockedString = null) }
     }
 
@@ -121,6 +131,44 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         val timbre = _tunerUiState.value.selectedInstrument.timbre
         _tunerUiState.update { it.copy(lastPlayedStringNumber = string.number) }
         toneGenerator.playNote(string.frequencyHz, timbre = timbre)
+        restartToneRepeatIfNeeded(string)
+    }
+
+    fun cycleToneRepeatInterval() {
+        val next = when (_tunerUiState.value.toneRepeatIntervalSeconds) {
+            null -> 1
+            1 -> 3
+            3 -> 5
+            else -> null
+        }
+        _tunerUiState.update { it.copy(toneRepeatIntervalSeconds = next) }
+        if (next == null) {
+            stopToneRepeat()
+        } else {
+            val state = _tunerUiState.value
+            val target = state.lockedString
+                ?: state.selectedTuning.strings.firstOrNull { it.number == state.lastPlayedStringNumber }
+            if (target != null) restartToneRepeatIfNeeded(target)
+        }
+    }
+
+    private fun restartToneRepeatIfNeeded(string: InstrumentString) {
+        repeatJob?.cancel()
+        repeatJob = null
+        val intervalSec = _tunerUiState.value.toneRepeatIntervalSeconds ?: return
+        val timbre = _tunerUiState.value.selectedInstrument.timbre
+        repeatJob = viewModelScope.launch {
+            while (isActive) {
+                delay(intervalSec * 1000L)
+                if (_tunerUiState.value.toneRepeatIntervalSeconds != intervalSec) break
+                toneGenerator.playNote(string.frequencyHz, timbre = timbre)
+            }
+        }
+    }
+
+    private fun stopToneRepeat() {
+        repeatJob?.cancel()
+        repeatJob = null
     }
 
     fun matchPitch(reading: TunerAudioReading, uiState: TunerUiState): PitchMatch? {

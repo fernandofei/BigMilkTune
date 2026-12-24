@@ -100,6 +100,7 @@ fun MobileTunerScreen(
     onPlayReferenceString: (InstrumentString) -> Unit,
     onToggleLockString: (InstrumentString) -> Unit,
     onClearLockedString: () -> Unit,
+    onCycleToneRepeatInterval: () -> Unit = {},
     onInTuneHaptic: () -> Unit
 ) {
     val context = LocalContext.current
@@ -442,21 +443,51 @@ fun MobileTunerScreen(
                         )
                     }
 
-                    if (uiState.lockedString != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MobileColors.SurfaceElevated)
-                                .border(1.dp, MobileColors.MapleWarm, RoundedCornerShape(12.dp))
-                                .clickable { onClearLockedString() }
-                                .padding(horizontal = 10.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "Auto ×",
-                                color = MobileColors.MapleWarm,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!uiState.selectedTuning.isChromatic) {
+                            val repeatActive = uiState.toneRepeatIntervalSeconds != null
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (repeatActive) MobileColors.CandyAppleRed else MobileColors.SurfaceElevated
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (repeatActive) MobileColors.CandyAppleRed else MobileColors.BorderSubtle,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onCycleToneRepeatInterval() }
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = uiState.toneRepeatIntervalSeconds?.let { "↻ ${it}s" } ?: "↻ Off",
+                                    color = if (repeatActive) Color.White else MobileColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        if (uiState.lockedString != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MobileColors.SurfaceElevated)
+                                    .border(1.dp, MobileColors.MapleWarm, RoundedCornerShape(12.dp))
+                                    .clickable { onClearLockedString() }
+                                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "Auto ×",
+                                    color = MobileColors.MapleWarm,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
