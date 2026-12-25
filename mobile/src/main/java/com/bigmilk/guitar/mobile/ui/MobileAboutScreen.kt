@@ -68,7 +68,7 @@ fun MobileAboutScreen() {
             fontWeight = FontWeight.ExtraBold
         )
         Text(
-            text = "Version 1.2.1",
+            text = "Version 1.2.2",
             color = MobileColors.TextSecondary,
             fontSize = 14.sp
         )
