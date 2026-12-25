@@ -137,6 +137,86 @@ class ToneGenerator {
         }
     }
 
+    fun playContinuous(
+        frequencyHz: Double,
+        timbre: InstrumentTimbre = InstrumentTimbre.BOWED_STRING
+    ) {
+        playJob?.cancel()
+        playJob = scope.launch {
+            val sampleRate = 44100
+            val minBuf = AudioTrack.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(4096)
+
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(minBuf * 2)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+
+            val chunkSize = 1024
+            val pcm = ShortArray(chunkSize)
+            val phaseInc = 2.0 * PI * frequencyHz / sampleRate
+            var phase = 0.0
+            var totalSamples = 0L
+            val fadeInSamples = (sampleRate * 0.04).toLong().coerceAtLeast(1L)
+
+            try {
+                track.play()
+                while (isActive) {
+                    for (i in 0 until chunkSize) {
+                        val fade = if (totalSamples < fadeInSamples) {
+                            totalSamples.toDouble() / fadeInSamples
+                        } else {
+                            1.0
+                        }
+                        val wave = when (timbre) {
+                            InstrumentTimbre.BASS_DEEP ->
+                                0.42 * sin(phase) + 0.34 * sin(2.0 * phase) + 0.16 * sin(3.0 * phase) + 0.08 * sin(4.0 * phase)
+                            InstrumentTimbre.PLUCKED_BRIGHT ->
+                                0.54 * sin(phase) + 0.26 * sin(2.0 * phase) + 0.14 * sin(3.0 * phase) + 0.06 * sin(4.0 * phase)
+                            InstrumentTimbre.BOWED_STRING ->
+                                0.56 * sin(phase) + 0.24 * sin(2.0 * phase) + 0.12 * sin(3.0 * phase) + 0.06 * sin(4.0 * phase) + 0.02 * sin(5.0 * phase)
+                            InstrumentTimbre.PLUCKED_ELECTRIC ->
+                                0.60 * sin(phase) + 0.25 * sin(2.0 * phase) + 0.10 * sin(3.0 * phase) + 0.05 * sin(4.0 * phase)
+                            InstrumentTimbre.PLUCKED_WARM ->
+                                0.62 * sin(phase) + 0.24 * sin(2.0 * phase) + 0.10 * sin(3.0 * phase) + 0.04 * sin(4.0 * phase)
+                        }
+                        pcm[i] = (wave * fade * 0.58 * Short.MAX_VALUE)
+                            .toInt()
+                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                            .toShort()
+                        phase += phaseInc
+                        if (phase >= 2.0 * PI) phase -= 2.0 * PI
+                        totalSamples++
+                    }
+                    track.write(pcm, 0, chunkSize)
+                }
+            } finally {
+                runCatching {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.stop()
+                    }
+                    track.release()
+                }
+            }
+        }
+    }
+
     fun stop() {
         playJob?.cancel()
         playJob = null

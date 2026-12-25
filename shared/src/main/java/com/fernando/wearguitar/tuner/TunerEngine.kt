@@ -29,13 +29,19 @@ class TunerEngine {
     private val hopSize = 1024
 
     @Volatile
-    private var detector = YinPitchDetector(
-        sampleRate = sampleRate,
-        minFrequencyHz = 55.0,
-        maxFrequencyHz = 1200.0,
-        threshold = 0.25,
-        minRms = 0.0006
-    )
+    private var minFrequencyHz: Double = 55.0
+
+    @Volatile
+    private var maxFrequencyHz: Double = 1200.0
+
+    @Volatile
+    private var sensitivity: Float = 0.55f
+
+    @Volatile
+    private var minConfidence: Double = 0.65
+
+    @Volatile
+    private var detector = buildDetector(55.0, 1200.0, 0.55f)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var captureJob: Job? = null
@@ -43,14 +49,29 @@ class TunerEngine {
     private val _reading = MutableStateFlow(TunerAudioReading())
     val reading: StateFlow<TunerAudioReading> = _reading.asStateFlow()
 
-    fun setFrequencyRange(minHz: Double, maxHz: Double) {
-        detector = YinPitchDetector(
+    private fun buildDetector(minHz: Double, maxHz: Double, sens: Float): YinPitchDetector {
+        val s = sens.coerceIn(0f, 1f).toDouble()
+        val minRms = 0.015 * Math.pow(0.0006 / 0.015, s)
+        val threshold = 0.14 + (0.25 - 0.14) * s
+        minConfidence = 0.78 - (0.78 - 0.55) * s
+        return YinPitchDetector(
             sampleRate = sampleRate,
             minFrequencyHz = minHz,
             maxFrequencyHz = maxHz,
-            threshold = 0.25,
-            minRms = 0.0006
+            threshold = threshold,
+            minRms = minRms
         )
+    }
+
+    fun setFrequencyRange(minHz: Double, maxHz: Double) {
+        minFrequencyHz = minHz
+        maxFrequencyHz = maxHz
+        detector = buildDetector(minHz, maxHz, sensitivity)
+    }
+
+    fun setSensitivity(value: Float) {
+        sensitivity = value.coerceIn(0f, 1f)
+        detector = buildDetector(minFrequencyHz, maxFrequencyHz, sensitivity)
     }
 
     @SuppressLint("MissingPermission")
@@ -111,7 +132,7 @@ class TunerEngine {
                     val result = detector.detect(analysisBuffer)
                     val now = System.currentTimeMillis()
 
-                    if (result != null && result.confidence >= 0.55) {
+                    if (result != null && result.confidence >= minConfidence) {
                         if (recentFreqs.size == 3) recentFreqs.removeFirst()
                         recentFreqs.addLast(result.frequencyHz)
 

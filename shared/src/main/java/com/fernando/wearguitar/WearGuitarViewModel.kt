@@ -36,7 +36,8 @@ data class TunerUiState(
     val selectedTuning: InstrumentTuning = TuningPresets.ALL.first(),
     val lockedString: InstrumentString? = null,
     val lastPlayedStringNumber: Int? = null,
-    val toneRepeatIntervalSeconds: Int? = null
+    val toneRepeatIntervalSeconds: Int? = null,
+    val micSensitivity: Float = 0.55f
 ) {
     val selectedInstrument: Instrument get() = selectedTuning.instrument
 }
@@ -56,9 +57,13 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private val initialTuning = TuningPresets.byId(prefs.getString(KEY_TUNING, "standard") ?: "standard")
+    private val initialSensitivity = prefs.getFloat(KEY_MIC_SENSITIVITY, 0.55f).coerceIn(0f, 1f)
 
     private val _tunerUiState = MutableStateFlow(
-        TunerUiState(selectedTuning = initialTuning)
+        TunerUiState(
+            selectedTuning = initialTuning,
+            micSensitivity = initialSensitivity
+        )
     )
     val tunerUiState: StateFlow<TunerUiState> = _tunerUiState.asStateFlow()
 
@@ -73,10 +78,18 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     private var repeatJob: Job? = null
 
     init {
+        tunerEngine.setSensitivity(initialSensitivity)
         tunerEngine.setFrequencyRange(
             initialTuning.instrument.minFrequencyHz,
             initialTuning.instrument.maxFrequencyHz
         )
+    }
+
+    fun setMicSensitivity(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        prefs.edit().putFloat(KEY_MIC_SENSITIVITY, clamped).apply()
+        tunerEngine.setSensitivity(clamped)
+        _tunerUiState.update { it.copy(micSensitivity = clamped) }
     }
 
     // --- Tuner controls ---
@@ -130,8 +143,14 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     fun playReferenceString(string: InstrumentString) {
         val timbre = _tunerUiState.value.selectedInstrument.timbre
         _tunerUiState.update { it.copy(lastPlayedStringNumber = string.number) }
-        toneGenerator.playNote(string.frequencyHz, timbre = timbre)
-        restartToneRepeatIfNeeded(string)
+        if (_tunerUiState.value.toneRepeatIntervalSeconds == 0) {
+            repeatJob?.cancel()
+            repeatJob = null
+            toneGenerator.playContinuous(string.frequencyHz, timbre = timbre)
+        } else {
+            toneGenerator.playNote(string.frequencyHz, timbre = timbre)
+            restartToneRepeatIfNeeded(string)
+        }
     }
 
     fun cycleToneRepeatInterval() {
@@ -139,6 +158,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
             null -> 1
             1 -> 3
             3 -> 5
+            5 -> 0 // Continuous
             else -> null
         }
         _tunerUiState.update { it.copy(toneRepeatIntervalSeconds = next) }
@@ -157,6 +177,10 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
         repeatJob = null
         val intervalSec = _tunerUiState.value.toneRepeatIntervalSeconds ?: return
         val timbre = _tunerUiState.value.selectedInstrument.timbre
+        if (intervalSec == 0) {
+            toneGenerator.playContinuous(string.frequencyHz, timbre = timbre)
+            return
+        }
         repeatJob = viewModelScope.launch {
             while (isActive) {
                 delay(intervalSec * 1000L)
@@ -169,6 +193,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
     private fun stopToneRepeat() {
         repeatJob?.cancel()
         repeatJob = null
+        toneGenerator.stop()
     }
 
     fun matchPitch(reading: TunerAudioReading, uiState: TunerUiState): PitchMatch? {
@@ -315,6 +340,7 @@ class WearGuitarViewModel(application: Application) : AndroidViewModel(applicati
 
     companion object {
         private const val KEY_TUNING = "tuning_id"
+        private const val KEY_MIC_SENSITIVITY = "mic_sensitivity"
         private const val KEY_BPM = "metronome_bpm"
         private const val KEY_TIME_SIG = "metronome_time_sig"
         private const val KEY_SUBDIV = "metronome_subdiv"

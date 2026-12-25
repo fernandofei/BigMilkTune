@@ -145,6 +145,7 @@ private fun BigMilkMobileApp(
                         onToggleLockString = { viewModel.toggleLockString(it) },
                         onClearLockedString = { viewModel.clearLockedString() },
                         onCycleToneRepeatInterval = { viewModel.cycleToneRepeatInterval() },
+                        onSensitivityChange = { viewModel.setMicSensitivity(it) },
                         onInTuneHaptic = { viewModel.triggerInTuneHaptic() }
                     )
                 }

@@ -101,6 +101,7 @@ fun MobileTunerScreen(
     onToggleLockString: (InstrumentString) -> Unit,
     onClearLockedString: () -> Unit,
     onCycleToneRepeatInterval: () -> Unit = {},
+    onSensitivityChange: (Float) -> Unit = {},
     onInTuneHaptic: () -> Unit
 ) {
     val context = LocalContext.current
@@ -464,7 +465,11 @@ fun MobileTunerScreen(
                                     .padding(horizontal = 9.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = uiState.toneRepeatIntervalSeconds?.let { "↻ ${it}s" } ?: "↻ Off",
+                                    text = when (uiState.toneRepeatIntervalSeconds) {
+                                        null -> "↻ Off"
+                                        0 -> "↻ ∞"
+                                        else -> "↻ ${uiState.toneRepeatIntervalSeconds}s"
+                                    },
                                     color = if (repeatActive) Color.White else MobileColors.TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -582,6 +587,48 @@ fun MobileTunerScreen(
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val sensPercent = (uiState.micSensitivity * 100f).roundToInt()
+                val sensLabel = when {
+                    sensPercent < 35 -> "Noisy"
+                    sensPercent > 75 -> "Quiet"
+                    else -> "Balanced"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Mic Sensitivity",
+                        color = MobileColors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = "$sensLabel ($sensPercent%)",
+                        color = MobileColors.MapleWarm,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                androidx.compose.material3.Slider(
+                    value = uiState.micSensitivity,
+                    onValueChange = { onSensitivityChange(it) },
+                    valueRange = 0f..1f,
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = MobileColors.CandyAppleRed,
+                        activeTrackColor = MobileColors.CandyAppleRed,
+                        inactiveTrackColor = MobileColors.BorderSubtle
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                )
             }
         }
     }
